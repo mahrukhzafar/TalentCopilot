@@ -1,0 +1,175 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>TalentCopilot — AI Recruiting Assistant</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/static/styles.css" />
+</head>
+<body>
+
+<div class="app-layout">
+
+  <!-- ============================================================= -->
+  <!-- TOP BAR                                                        -->
+  <!-- ============================================================= -->
+  <header class="topbar">
+    <div class="topbar-brand">
+      <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#58a6ff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/><path d="M8 14s1.5 2 4 2 4-2 4-2"/></svg>
+      TalentCopilot
+    </div>
+    <div class="topbar-actions">
+      <div class="topbar-status">
+        <span class="status-dot" id="statusDot"></span>
+        <span id="statusText">Connected</span>
+      </div>
+      <select class="user-select" id="identitySelect" onchange="TC.switchIdentity()">
+        <option value="alice">👩 Alice — Tenant A</option>
+        <option value="bob">👨 Bob — Tenant B</option>
+      </select>
+    </div>
+  </header>
+
+  <!-- ============================================================= -->
+  <!-- LEFT SIDEBAR – Actions                                         -->
+  <!-- ============================================================= -->
+  <aside class="sidebar-left">
+
+    <!-- CV Upload -->
+    <div class="sidebar-section">
+      <h3>
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
+        Upload CV
+      </h3>
+      <div class="upload-zone" id="uploadZone">
+        <input type="file" id="cvFileInput" accept=".pdf,.docx" onchange="TC.handleCVUpload(this)" />
+        <div class="upload-zone-icon">📄</div>
+        <div class="upload-zone-text">
+          Drop a <strong>PDF</strong> or <strong>DOCX</strong> here<br/>or click to browse
+        </div>
+      </div>
+      <div id="uploadStatus" class="hidden" style="margin-top:10px; font-size:.8rem; color:var(--text-secondary);"></div>
+    </div>
+
+    <!-- GitHub Ingest -->
+    <div class="sidebar-section">
+      <h3>
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 19c-5 1.5-5-2.5-7-3m14 6v-3.87a3.37 3.37 0 00-.94-2.61c3.14-.35 6.44-1.54 6.44-7A5.44 5.44 0 0020 4.77 5.07 5.07 0 0019.91 1S18.73.65 16 2.48a13.38 13.38 0 00-7 0C6.27.65 5.09 1 5.09 1A5.07 5.07 0 005 4.77a5.44 5.44 0 00-1.5 3.78c0 5.42 3.3 6.61 6.44 7A3.37 3.37 0 009 18.13V22"/></svg>
+        Ingest GitHub Repo
+      </h3>
+      <div class="input-group">
+        <input type="text" id="repoUrlInput" placeholder="https://github.com/owner/repo" onkeydown="if(event.key==='Enter')TC.handleGitHubIngest()" />
+        <button class="btn btn-primary btn-sm" onclick="TC.handleGitHubIngest()" id="ingestBtn">Ingest</button>
+      </div>
+    </div>
+
+    <!-- Active Jobs -->
+    <div class="sidebar-section" id="jobsSection" style="display:none;">
+      <h3>
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
+        Active Jobs
+      </h3>
+      <div id="jobsList"></div>
+    </div>
+
+    <!-- Quick Actions -->
+    <div class="sidebar-section" style="flex:1; display:flex; flex-direction:column;">
+      <h3>
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2L2 7l10 5 10-5-10-5z"/><path d="M2 17l10 5 10-5M2 12l10 5 10-5"/></svg>
+        Quick Prompts
+      </h3>
+      <div style="display:flex; flex-direction:column; gap:6px;">
+        <button class="quick-action" onclick="TC.sendQuickPrompt('What candidates do I have in my workspace?')">📋 View my candidates</button>
+        <button class="quick-action" onclick="TC.sendQuickPrompt('What repositories have been ingested?')">🔍 View my repos</button>
+        <button class="quick-action" onclick="TC.sendQuickPrompt('Help me write a job description for a senior Python developer')">✍️ Write job description</button>
+        <button class="quick-action" onclick="TC.sendQuickPrompt('Compare the candidates in my workspace')">⚖️ Compare candidates</button>
+      </div>
+    </div>
+
+  </aside>
+
+  <!-- ============================================================= -->
+  <!-- CHAT AREA                                                      -->
+  <!-- ============================================================= -->
+  <main class="chat-area">
+
+    <!-- Welcome screen (shown when no messages) -->
+    <div class="welcome-state" id="welcomeState">
+      <div class="welcome-icon">🤖</div>
+      <div class="welcome-title">Welcome to TalentCopilot</div>
+      <div class="welcome-sub">
+        Your AI recruiting assistant. Upload CVs, ingest GitHub profiles, and let me help you evaluate candidates — all in one place.
+      </div>
+      <div class="quick-actions">
+        <div class="quick-action" onclick="TC.sendQuickPrompt('Help me find a Python developer')">🐍 Find Python devs</div>
+        <div class="quick-action" onclick="TC.sendQuickPrompt('What can you help me with?')">❓ What can you do?</div>
+        <div class="quick-action" onclick="document.getElementById('cvFileInput').click()">📄 Upload a CV</div>
+        <div class="quick-action" onclick="document.getElementById('repoUrlInput').focus()">🐙 Ingest a repo</div>
+      </div>
+    </div>
+
+    <!-- Messages container -->
+    <div class="chat-messages" id="chatMessages"></div>
+
+    <!-- HITL Confirmation Banner -->
+    <div class="hitl-banner hidden" id="hitlBanner">
+      <div class="hitl-banner-header">
+        ⚠️ <span>Action Requires Your Approval</span>
+      </div>
+      <div class="hitl-banner-text" id="hitlPrompt"></div>
+      <div class="hitl-banner-detail hidden" id="hitlDetail"></div>
+      <div class="hitl-actions">
+        <button class="btn btn-success" onclick="TC.resolveConfirmation(true)">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="20 6 9 17 4 12"/></svg>
+          Approve
+        </button>
+        <button class="btn btn-danger" onclick="TC.resolveConfirmation(false)">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+          Deny
+        </button>
+      </div>
+    </div>
+
+    <!-- Chat Input -->
+    <div class="chat-input-area">
+      <div class="chat-input-wrapper">
+        <textarea id="chatInput" rows="1" placeholder="Ask TalentCopilot anything…" onkeydown="TC.handleInputKey(event)" oninput="TC.autoResize(this)"></textarea>
+        <button class="send-btn" onclick="TC.sendMessage()" id="sendBtn">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg>
+        </button>
+      </div>
+      <div class="chat-hint">Press Enter to send · Shift+Enter for new line</div>
+    </div>
+
+  </main>
+
+  <!-- ============================================================= -->
+  <!-- RIGHT SIDEBAR – Workspace                                      -->
+  <!-- ============================================================= -->
+  <aside class="sidebar-right">
+    <div class="sidebar-right-header">
+      <h3>📋 Workspace</h3>
+      <button class="btn btn-ghost btn-sm" onclick="TC.refreshWorkspace()">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 11-2.12-9.36L23 10"/></svg>
+        Refresh
+      </button>
+    </div>
+    <div class="sidebar-right-content" id="workspaceContent">
+      <div class="ws-empty">
+        <div class="ws-empty-icon">📭</div>
+        <div>No workspace data yet.<br/>Upload a CV or ingest a repo to get started.</div>
+      </div>
+    </div>
+  </aside>
+
+</div>
+
+<!-- Toast container -->
+<div class="toast-container" id="toastContainer"></div>
+
+<script src="/static/app.js"></script>
+</body>
+</html>
